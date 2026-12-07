@@ -1,0 +1,23 @@
+name: '🛠️ Maintenance (環境保守・運用)'
+description: '依存パッケージの更新、CI/CD や自動化スクリプトの設定・保守'
+labels:
+  - 'chore'
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: '作業内容・目的'
+      description: '何を行うかを記述します。'
+      placeholder: '例: @google/clasp や @types/google-apps-script を最新バージョンに更新し、ビルドおよびプッシュに問題がないか確認する。'
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: '完了条件'
+      value: |
+        - [ ] 対象の保守・更新作業が完了していること
+        - [ ] プロダクションビルドが正常に通ること
+        - [ ] 型チェックおよび Lint のパス確認
+    validations:
+      required: true

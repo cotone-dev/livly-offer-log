@@ -1,0 +1,33 @@
+{
+  "name": "livly-trade-log-gas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rolldown -c",
+    "gen-tree": "nu scripts/generate-directory-tree.nu",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prettier": "prettier --write .",
+    "push": "bun run build && clasp push",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@gas-plugin/unplugin": "0.3.0",
+    "@google/clasp": "3.4.1",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@types/google-apps-script": "2.0.18",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "jiti": "2.7.0",
+    "prettier": "3.10.2",
+    "rolldown": "1.4.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

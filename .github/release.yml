@@ -1,0 +1,40 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - chore
+    authors:
+      - octocat
+  categories:
+    - title: Breaking Changes 🛠
+      labels:
+        - breaking-change
+        - Semver-Major
+    - title: Exciting New Features 🎉
+      labels:
+        - enhancement
+        - Semver-Minor
+    - title: Bug Fixes 🐛
+      labels:
+        - bug
+        - fix
+    - title: Performance Improvements ⚡️
+      labels:
+        - performance
+    - title: Refactoring & Code Quality 🧹
+      labels:
+        - refactor
+        - style
+    - title: Documentation 📝
+      labels:
+        - documentation
+    - title: Build & CI / CD 🤖
+      labels:
+        - build
+        - ci
+    - title: Tests 🧪
+      labels:
+        - test
+    - title: Other Changes
+      labels:
+        - '*'

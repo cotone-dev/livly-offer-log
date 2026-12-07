@@ -1,0 +1,31 @@
+name: '✨ Feature (機能追加・改善)'
+description: '新機能の追加や、仕様・UI/UX の改善に関する提案やメモ'
+labels:
+  - 'enhancement'
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: 'やりたいこと・目的 (Why / What)'
+      description: 'どんな機能を追加したいか、どんな課題を解決したいかを記述します。'
+      placeholder: '例: inProgress シートで A列未入力のまま C列が選択された際、選択を元に戻してトースト通知で理由を案内できるようにしたい。'
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: '備考・アイデア (任意)'
+      description: '現時点で思いついている実装アイデアや参考情報があれば記述します。'
+      placeholder: '例: 複数行の同時削除やペーストにも対応できるよう、範囲ループで降順処理すると安全そう。'
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: '完了条件'
+      value: |
+        - [ ] 実装が完了し、意図通りに動作する
+        - [ ] プロダクションビルドが正常に通ること
+        - [ ] 型チェックおよび Lint のパス確認
+    validations:
+      required: true

@@ -1,0 +1,56 @@
+name: PR Labeler
+
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+
+jobs:
+  label:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v9.0.0
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        with:
+          script: |
+            const title = process.env.PR_TITLE || '';
+            const labelsToAdd = new Set();
+
+            // Conventional Commits の type マッピング
+            const typeMappings = [
+              { pattern: /^feat(\(.*?\))?:/i, label: 'enhancement' },
+              { pattern: /^fix(\(.*?\))?:/i, label: 'bug' },
+              { pattern: /^perf(\(.*?\))?:/i, label: 'performance' },
+              { pattern: /^docs(\(.*?\))?:/i, label: 'documentation' },
+              { pattern: /^refactor(\(.*?\))?:/i, label: 'refactor' },
+              { pattern: /^style(\(.*?\))?:/i, label: 'style' },
+              { pattern: /^test(\(.*?\))?:/i, label: 'test' },
+              { pattern: /^build(\(.*?\))?:/i, label: 'build' },
+              { pattern: /^ci(\(.*?\))?:/i, label: 'ci' },
+              { pattern: /^chore(\(.*?\))?:/i, label: 'chore' },
+              { pattern: /^revert(\(.*?\))?:/i, label: 'revert' },
+            ];
+
+            for (const { pattern, label } of typeMappings) {
+              if (pattern.test(title)) {
+                labelsToAdd.add(label);
+              }
+            }
+
+            // 破壊的変更（BREAKING CHANGE または feat!: など）の判定
+            if (/BREAKING[- ]CHANGE/i.test(title) || /^.+!:/i.test(title)) {
+              labelsToAdd.add('breaking-change');
+            }
+
+            if (labelsToAdd.size > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                labels: Array.from(labelsToAdd)
+              });
+            }

@@ -1,0 +1,4 @@
+**/*.map
+**/*.d.ts
+**/*.test.js
+**/*.spec.js

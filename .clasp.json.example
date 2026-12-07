@@ -1,0 +1,4 @@
+{
+  "scriptId": "your_gas_script_id_here",
+  "rootDir": "./dist"
+}

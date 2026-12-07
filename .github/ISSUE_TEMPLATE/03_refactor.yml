@@ -1,0 +1,23 @@
+name: '🧹 Refactor (コード整理・品質改善)'
+description: '振る舞いを変えないコード整理、設計の見直し、パフォーマンス改善'
+labels:
+  - 'refactor'
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: '整理したい内容・目的'
+      description: 'どの部分のコードを、なぜ整理・改善したいかを記述します。'
+      placeholder: '例: inProgressService にシート操作とデータ整形ロジックが混在しているため、純粋関数を utils へ切り出して整理したい。'
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: '完了条件'
+      value: |
+        - [ ] 既存の機能・振る舞いが壊れていないこと
+        - [ ] プロダクションビルドが正常に通ること
+        - [ ] 型チェックおよび Lint のパス確認
+    validations:
+      required: true
