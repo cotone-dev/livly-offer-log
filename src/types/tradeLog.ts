@@ -15,8 +15,15 @@ export type CellUpdateChunk<T> = {
   values: T[][]
 }
 
+/** A列（ユーザーID）編集時に実行する A列・B列の更新計画を表す型。 */
+export type UserIdEditPlan = {
+  userIdChunks: CellUpdateChunk<string>[]
+  proposalDateChunks: CellUpdateChunk<Date | ''>[]
+  hasInvalidUserId: boolean
+}
+
 /** `inProgress` シートの C列確定処理における行単位の評価結果を表す判別共用体型。 */
 export type CompletedRowEvaluation =
   | { status: 'skip' }
-  | { status: 'invalid', reason: 'missing_required' | 'invalid_date' }
+  | { status: 'invalid', reason: 'missing_required' | 'invalid_user_id' | 'invalid_date' }
   | { status: 'valid', closedRow: ClosedRowTuple }
