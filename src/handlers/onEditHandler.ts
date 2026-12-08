@@ -1,6 +1,6 @@
 import { TOAST_DURATION_SECONDS, TOAST_MESSAGES, TOAST_TITLES } from '@/constants/messages'
 import { processInProgressEdit } from '@/services/inProgressService'
-import type { EditRangeBounds } from '@/types/tradeLog'
+import type { EditRangeBounds } from '@/types/offerLog'
 import { shouldHandleInProgressEdit } from '@/utils/inProgressUtils'
 
 type AssertIsError = (error: unknown) => asserts error is Error

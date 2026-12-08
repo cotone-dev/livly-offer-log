@@ -4,7 +4,7 @@ import type {
   CompletedRowEvaluation,
   EditRangeBounds,
   UserIdEditPlan,
-} from '@/types/tradeLog'
+} from '@/types/offerLog'
 import { parseCellDate } from '@/utils/dateUtils'
 import { isEmptyCellValue, isValidUserId, normalizeCellText } from '@/utils/validationUtils'
 
