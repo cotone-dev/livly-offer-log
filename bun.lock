@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "livly-trade-log-gas",
+      "name": "livly-offer-log",
       "devDependencies": {
         "@eslint/js": "10.0.1",
         "@gas-plugin/unplugin": "0.3.0",
