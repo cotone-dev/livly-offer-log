@@ -13,7 +13,7 @@ import type {
   ClosedRowTuple,
   CompletedRowEvaluation,
   EditRangeBounds,
-} from '@/types/tradeLog'
+} from '@/types/offerLog'
 import {
   buildUserIdEditPlan,
   evaluateCompletedRow,

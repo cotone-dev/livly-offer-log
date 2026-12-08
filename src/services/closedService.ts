@@ -4,7 +4,7 @@ import {
   SHEET_LAYOUT,
   SHEET_NAMES,
 } from '@/constants/sheetConfig'
-import type { ClosedRowTuple } from '@/types/tradeLog'
+import type { ClosedRowTuple } from '@/types/offerLog'
 import { findLastNonEmptyRowNumber } from '@/utils/closedUtils'
 
 /**
