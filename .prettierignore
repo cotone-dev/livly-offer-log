@@ -2,3 +2,14 @@ dist
 node_modules
 bun.lock
 .clasp.json
+system-instructions/04.directory-tree.md
+
+# ESLint (Stylistic) でフォーマットするファイルを除外
+*.js
+*.jsx
+*.mjs
+*.cjs
+*.ts
+*.tsx
+*.mts
+*.cts

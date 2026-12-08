@@ -1,14 +1,14 @@
-import eslint from '@eslint/js';
-import stylistic from '@stylistic/eslint-plugin';
-import eslintConfigPrettier from 'eslint-config-prettier';
-import { defineConfig, globalIgnores } from 'eslint/config';
-import tseslint from 'typescript-eslint';
+import eslint from '@eslint/js'
+import stylistic from '@stylistic/eslint-plugin'
+import { defineConfig, globalIgnores } from 'eslint/config'
+import tseslint from 'typescript-eslint'
 
 export default defineConfig([
   globalIgnores(['dist/**', 'node_modules/**']),
 
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
+  stylistic.configs.recommended,
 
   {
     languageOptions: {
@@ -17,10 +17,11 @@ export default defineConfig([
         tsconfigRootDir: import.meta.dirname,
       },
     },
-    plugins: {
-      '@stylistic': stylistic,
-    },
     rules: {
+      // プロジェクト規約として強制したい構文・波括弧スタイルを維持する
+      'curly': ['error', 'all'],
+      '@stylistic/brace-style': ['error', '1tbs'],
+
       // アロー関数を基本とし、関数式を推奨する
       'func-style': ['error', 'expression', { allowArrowFunctions: true }],
       'prefer-arrow-callback': 'error',
@@ -57,18 +58,4 @@ export default defineConfig([
       ],
     },
   },
-
-  // Prettier と競合するフォーマット系ルールを無効化する
-  eslintConfigPrettier,
-
-  {
-    // Prettier 無効化後もプロジェクト規約として強制したい構文ルールを維持する
-    plugins: {
-      '@stylistic': stylistic,
-    },
-    rules: {
-      curly: ['error', 'all'],
-      '@stylistic/brace-style': ['error', '1tbs'],
-    },
-  },
-]);
+])
