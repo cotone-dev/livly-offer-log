@@ -1,5 +1,5 @@
-import gasPlugin from '@gas-plugin/unplugin/rolldown';
-import { defineConfig } from 'rolldown';
+import gasPlugin from '@gas-plugin/unplugin/rolldown'
+import { defineConfig } from 'rolldown'
 
 export default defineConfig({
   input: 'src/index.ts',
@@ -17,4 +17,4 @@ export default defineConfig({
       autoGlobals: true,
     }),
   ],
-});
+})
