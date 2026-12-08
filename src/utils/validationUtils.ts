@@ -1,3 +1,5 @@
+import { USER_ID_PATTERN } from '@/constants/sheetConfig'
+
 /** セルの値が空（未定義・空白文字のみ）であるかを判定する。 */
 export const isEmptyCellValue = (value: unknown): boolean => {
   if (value === undefined || value === null) {
@@ -23,4 +25,9 @@ export const normalizeCellText = (value: unknown): string | undefined => {
   }
 
   return undefined
+}
+
+/** 正規化済みのユーザーID文字列が半角小文字英数字の8桁であるかを判定する。 */
+export const isValidUserId = (userId: string): boolean => {
+  return USER_ID_PATTERN.test(userId)
 }

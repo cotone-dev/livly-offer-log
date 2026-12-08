@@ -32,6 +32,9 @@ export const SHEET_LAYOUT = {
 /** スプレッドシートの日時セルへ適用する表示形式。 */
 export const DATE_TIME_FORMAT = 'yyyy-mm-dd hh:mm:ss'
 
+/** ユーザーIDとして許可する文字列パターン（半角小文字英数字8桁）。 */
+export const USER_ID_PATTERN = /^[a-z0-9]{8}$/
+
 /** `settings` シートにおける提案結果オプションの参照範囲（A1表記）。 */
 export const SETTINGS_VALIDATION_RANGE_A1 = 'A2:A'
 

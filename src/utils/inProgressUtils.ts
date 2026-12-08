@@ -1,7 +1,12 @@
 import { IN_PROGRESS_COLUMNS, SHEET_LAYOUT, SHEET_NAMES } from '@/constants/sheetConfig'
-import type { CellUpdateChunk, CompletedRowEvaluation, EditRangeBounds } from '@/types/tradeLog'
+import type {
+  CellUpdateChunk,
+  CompletedRowEvaluation,
+  EditRangeBounds,
+  UserIdEditPlan,
+} from '@/types/tradeLog'
 import { parseCellDate } from '@/utils/dateUtils'
-import { isEmptyCellValue, normalizeCellText } from '@/utils/validationUtils'
+import { isEmptyCellValue, isValidUserId, normalizeCellText } from '@/utils/validationUtils'
 
 /** 編集された範囲に指定列が含まれるかを判定する。 */
 export const includesTargetColumn = (bounds: EditRangeBounds, targetColumn: number): boolean => {
@@ -60,32 +65,55 @@ export const groupContiguousCellUpdates = <T>(
 }
 
 /**
- * A列（ユーザーID）の編集内容と現在のB列（提案日時）をもとに、B列の更新チャンクを算出する。
+ * A列（ユーザーID）の編集内容と現在のB列（提案日時）をもとに、A列・B列の更新計画を算出する。
  *
- * - A列が空の場合はB列も連動して空文字へ更新する（すでに空なら更新しない）。
- * - A列に入力がありB列が空の場合は `now` を設定する。
- * - A列・B列ともに入力済みの場合は初回日時を保持するため更新しない。
+ * - A列が空の場合はB列も連動して空文字へ更新する（空白文字のみの場合はA列も空文字へ正規化する）。
+ * - A列が半角小文字英数字8桁でない場合は、A列を空文字へ戻しB列も連動して消去する。
+ * - A列が有効で前後に空白を含む場合は、空白除去後の文字列でA列を更新する。
+ * - A列が有効でB列が空の場合は `now` を設定し、B列が入力済みの場合は初回日時を保持する。
  */
-export const buildProposalDateUpdateChunks = (
+export const buildUserIdEditPlan = (
   startRow: number,
   rows: ReadonlyArray<ReadonlyArray<unknown>>,
   now: Date,
-): CellUpdateChunk<Date | ''>[] => {
+): UserIdEditPlan => {
   const userIdIndex = IN_PROGRESS_COLUMNS.userId - 1
   const proposalDateIndex = IN_PROGRESS_COLUMNS.proposalDate - 1
 
-  const updates: Array<Date | '' | undefined> = rows.map((row) => {
-    const userIdValue = row[userIdIndex]
-    const proposalDateValue = row[proposalDateIndex]
+  const userIdUpdates: Array<string | undefined> = []
+  const proposalDateUpdates: Array<Date | '' | undefined> = []
+  let hasInvalidUserId = false
 
-    if (isEmptyCellValue(userIdValue)) {
-      return isEmptyCellValue(proposalDateValue) ? undefined : ''
+  for (const row of rows) {
+    const rawUserId = row[userIdIndex]
+    const rawProposalDate = row[proposalDateIndex]
+
+    if (isEmptyCellValue(rawUserId)) {
+      // 空白文字のみが入力された場合も、ヘッダー数式の ISBLANK 判定を保つため空文字へ正規化する
+      const shouldClearWhitespaceOnly = typeof rawUserId === 'string' && rawUserId !== ''
+      userIdUpdates.push(shouldClearWhitespaceOnly ? '' : undefined)
+      proposalDateUpdates.push(isEmptyCellValue(rawProposalDate) ? undefined : '')
+      continue
     }
 
-    return isEmptyCellValue(proposalDateValue) ? now : undefined
-  })
+    const normalizedUserId = normalizeCellText(rawUserId)
+    if (normalizedUserId === undefined || !isValidUserId(normalizedUserId)) {
+      hasInvalidUserId = true
+      userIdUpdates.push('')
+      proposalDateUpdates.push(isEmptyCellValue(rawProposalDate) ? undefined : '')
+      continue
+    }
 
-  return groupContiguousCellUpdates(startRow, updates)
+    const shouldTrimCell = typeof rawUserId === 'string' && rawUserId !== normalizedUserId
+    userIdUpdates.push(shouldTrimCell ? normalizedUserId : undefined)
+    proposalDateUpdates.push(isEmptyCellValue(rawProposalDate) ? now : undefined)
+  }
+
+  return {
+    userIdChunks: groupContiguousCellUpdates(startRow, userIdUpdates),
+    proposalDateChunks: groupContiguousCellUpdates(startRow, proposalDateUpdates),
+    hasInvalidUserId,
+  }
 }
 
 /**
@@ -109,6 +137,10 @@ export const evaluateCompletedRow = (
 
   if (userIdText === undefined || isEmptyCellValue(proposalDateRaw)) {
     return { status: 'invalid', reason: 'missing_required' }
+  }
+
+  if (!isValidUserId(userIdText)) {
+    return { status: 'invalid', reason: 'invalid_user_id' }
   }
 
   const proposalDate = parseCellDate(proposalDateRaw)

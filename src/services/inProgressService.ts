@@ -8,14 +8,27 @@ import {
   SHEET_NAMES,
 } from '@/constants/sheetConfig'
 import { appendClosedRows } from '@/services/closedService'
-import type { ClosedRowTuple, EditRangeBounds } from '@/types/tradeLog'
+import type {
+  CellUpdateChunk,
+  ClosedRowTuple,
+  CompletedRowEvaluation,
+  EditRangeBounds,
+} from '@/types/tradeLog'
 import {
-  buildProposalDateUpdateChunks,
+  buildUserIdEditPlan,
   evaluateCompletedRow,
   groupContiguousCellUpdates,
   includesTargetColumn,
   sortRowNumbersDescending,
 } from '@/utils/inProgressUtils'
+
+type InvalidReason = Extract<CompletedRowEvaluation, { status: 'invalid' }>['reason']
+
+const INVALID_REASON_MESSAGES = {
+  missing_required: TOAST_MESSAGES.missingProposalInfo,
+  invalid_user_id: TOAST_MESSAGES.invalidUserId,
+  invalid_date: TOAST_MESSAGES.invalidProposalDate,
+} as const satisfies Record<InvalidReason, string>
 
 /** 補充した空白行の C列へ設定するデータ入力規則を取得または生成する。 */
 const resolveResultDataValidation = (
@@ -65,25 +78,19 @@ const replenishBottomBlankRows = (
     .setDataValidation(resultValidationRule)
 }
 
-/** A列の編集に伴うB列（提案日時）の自動記録および連動削除を実行する。 */
-const syncProposalDates = (
-  inProgressSheet: GoogleAppsScript.Spreadsheet.Sheet,
+/** 指定列のバッチ更新チャンクをシートへ書き込み、必要に応じてメモリ上の行配列も最新化する。 */
+const applyColumnChunks = <T>(
+  sheet: GoogleAppsScript.Spreadsheet.Sheet,
   startRow: number,
+  column: number,
+  chunks: ReadonlyArray<CellUpdateChunk<T>>,
   rows: unknown[][],
-  now: Date,
   shouldSyncMemoryRows: boolean,
 ): void => {
-  const chunks = buildProposalDateUpdateChunks(startRow, rows, now)
-  if (chunks.length === 0) {
-    return
-  }
-
-  const proposalDateIndex = IN_PROGRESS_COLUMNS.proposalDate - 1
+  const columnIndex = column - 1
 
   for (const chunk of chunks) {
-    inProgressSheet
-      .getRange(chunk.startRow, IN_PROGRESS_COLUMNS.proposalDate, chunk.values.length, 1)
-      .setValues(chunk.values)
+    sheet.getRange(chunk.startRow, column, chunk.values.length, 1).setValues(chunk.values)
 
     if (!shouldSyncMemoryRows) {
       continue
@@ -94,10 +101,45 @@ const syncProposalDates = (
       const targetRow = rows[chunk.startRow - startRow + i]
       const updatedCell = chunk.values[i]?.[0]
       if (targetRow !== undefined && updatedCell !== undefined) {
-        targetRow[proposalDateIndex] = updatedCell
+        targetRow[columnIndex] = updatedCell
       }
     }
   }
+}
+
+/** A列の編集に伴うユーザーIDの正規化・検証、およびB列（提案日時）の自動記録・連動削除を実行する。 */
+const syncUserIdsAndProposalDates = (
+  spreadsheet: GoogleAppsScript.Spreadsheet.Spreadsheet,
+  inProgressSheet: GoogleAppsScript.Spreadsheet.Sheet,
+  startRow: number,
+  rows: unknown[][],
+  now: Date,
+  shouldSyncMemoryRows: boolean,
+): boolean => {
+  const plan = buildUserIdEditPlan(startRow, rows, now)
+
+  applyColumnChunks(
+    inProgressSheet,
+    startRow,
+    IN_PROGRESS_COLUMNS.userId,
+    plan.userIdChunks,
+    rows,
+    shouldSyncMemoryRows,
+  )
+  applyColumnChunks(
+    inProgressSheet,
+    startRow,
+    IN_PROGRESS_COLUMNS.proposalDate,
+    plan.proposalDateChunks,
+    rows,
+    shouldSyncMemoryRows,
+  )
+
+  if (plan.hasInvalidUserId) {
+    spreadsheet.toast(TOAST_MESSAGES.invalidUserId, TOAST_TITLES.warning, TOAST_DURATION_SECONDS)
+  }
+
+  return plan.hasInvalidUserId
 }
 
 /** C列（提案結果）の選択に伴うバリデーション、アーカイブ転記、行整理を実行する。 */
@@ -107,11 +149,12 @@ const processCompletedProposals = (
   startRow: number,
   rows: ReadonlyArray<ReadonlyArray<unknown>>,
   now: Date,
+  suppressMissingRequiredToast: boolean,
 ): void => {
   const clearFlags: Array<'' | undefined> = []
   const validClosedRows: ClosedRowTuple[] = []
   const rowNumbersToDelete: number[] = []
-  let invalidReason: 'missing_required' | 'invalid_date' | undefined = undefined
+  let invalidReason: InvalidReason | undefined = undefined
 
   for (let i = 0; i < rows.length; i++) {
     const rowValues = rows[i]
@@ -146,11 +189,15 @@ const processCompletedProposals = (
   }
 
   if (invalidReason !== undefined) {
-    const toastMessage
-      = invalidReason === 'invalid_date'
-        ? TOAST_MESSAGES.invalidProposalDate
-        : TOAST_MESSAGES.missingProposalInfo
-    spreadsheet.toast(toastMessage, TOAST_TITLES.warning, TOAST_DURATION_SECONDS)
+    const shouldSuppressToast
+      = suppressMissingRequiredToast && invalidReason === 'missing_required'
+    if (!shouldSuppressToast) {
+      spreadsheet.toast(
+        INVALID_REASON_MESSAGES[invalidReason],
+        TOAST_TITLES.warning,
+        TOAST_DURATION_SECONDS,
+      )
+    }
   }
 
   if (validClosedRows.length === 0) {
@@ -200,12 +247,27 @@ export const processInProgressEdit = (
       : SHEET_LAYOUT.inProgressProposalColumnsCount
     const rows = inProgressSheet.getRange(startRow, 1, numRows, columnsToRead).getValues()
 
+    let hasInvalidUserId = false
     if (includesUserIdColumn) {
-      syncProposalDates(inProgressSheet, startRow, rows, now, includesResultColumn)
+      hasInvalidUserId = syncUserIdsAndProposalDates(
+        spreadsheet,
+        inProgressSheet,
+        startRow,
+        rows,
+        now,
+        includesResultColumn,
+      )
     }
 
     if (includesResultColumn) {
-      processCompletedProposals(spreadsheet, inProgressSheet, startRow, rows, now)
+      processCompletedProposals(
+        spreadsheet,
+        inProgressSheet,
+        startRow,
+        rows,
+        now,
+        hasInvalidUserId,
+      )
     }
   }
 
