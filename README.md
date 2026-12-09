@@ -9,12 +9,13 @@
 - **提案日時の自動記録**: 提案中のシートへユーザー ID を入力するだけで、入力時点の日時を自動記録します。
 - **過去の履歴をすぐ参照**: 同じ相手へのこれまでの提案回数や、直近のやり取り結果を自動で表示します。
 - **ワンクリックで履歴アーカイブ**: 提案結果を選ぶだけでアーカイブ用シートへ転記され、作業中のリストも自動で整理されます。
+- **実績の自動集計と分析**: 蓄積された履歴から、交換率やリピート率などのサマリー指標、交換ユーザーランキングや結果の内訳を自動で集計します。
 - **うっかり操作を防ぐ安全設計**: 必須項目が未入力のまま結果を選んだ場合は、入力を元に戻して画面右下に案内を表示します。
 - **特別な権限承認が不要**: Google Apps Script のシンプルトリガー（`onEdit`）のみで動作するため、安心・安全に運用できます。
 
 ## シート構成
 
-スプレッドシートは以下の 3 つのシートで構成します。
+スプレッドシートは以下の 6 つのシートで構成します。
 
 ### 1. `inProgress`（提案中リスト）
 
@@ -48,14 +49,137 @@
 | **C列** | 提案結果     | `inProgress` で選択された提案結果。              |
 | **D列** | 結果確認日時 | 提案結果を選択した時点の日時（Date 型）。        |
 
-### 3. `settings`（設定・マスタ）
+### 3. `dashboard`（サマリーダッシュボード）
+
+`closed` シートの記録をもとに、これまでの交換実績に関する主要指標を自動で集計・表示する閲覧専用シートです。
+
+| セル   | 指標名             | 仕様                                                                       |
+| :----- | :----------------- | :------------------------------------------------------------------------- |
+| **B2** | 累計交換提案数     | これまでに行った交換提案の総件数を表示します。                             |
+| **D2** | 累計交換提案人数   | これまでに提案を行ったユニークユーザー数を表示します。                     |
+| **F2** | 累計交換数         | 提案結果が「成立」となった総件数を表示します。                             |
+| **H2** | 累計交換人数       | 1 回以上交換が「成立」したユニークユーザー数を表示します。                 |
+| **B5** | 交換率             | 累計交換提案数のうち「成立」に至った割合（`0.00%`）を表示します。          |
+| **D5** | リピートユーザー数 | 2 回以上交換が「成立」したお相手の人数を表示します。                       |
+| **F5** | リピート率         | 累計交換人数のうち、2 回以上交換が成立したお相手の割合を表示します。       |
+| **H5** | 交換時間(中央値)   | 提案日時から結果確認日時までの経過時間の中央値（`hh:mm:ss`）を表示します。 |
+
+<details>
+<summary>dashboard シートの数式一覧</summary>
+
+- **B2（累計交換提案数）**
+
+```excel
+=vstack("累計交換提案数", countif(closed!$A$2:$A, "<>"))
+```
+
+- **D2（累計交換提案人数）**
+
+```excel
+=vstack("累計交換提案人数", countuniqueifs(closed!$A$2:$A, closed!$A$2:$A, "<>"))
+```
+
+- **F2（累計交換数）**
+
+```excel
+=vstack("累計交換数", countifs(closed!$A$2:$A, "<>", closed!$C$2:$C, "成立"))
+```
+
+- **H2（累計交換人数）**
+
+```excel
+=vstack("累計交換人数", countuniqueifs(closed!$A$2:$A, closed!$A$2:$A, "<>", closed!$C$2:$C, "成立"))
+```
+
+- **B5（交換率）**
+
+```excel
+=let(
+  total_count, countif(closed!$A$2:$A, "<>"),
+  success_count, countifs(closed!$A$2:$A, "<>", closed!$C$2:$C, "成立"),
+  rate, iferror(success_count / total_count, 0),
+  vstack("交換率", text(rate, "0.00%"))
+)
+```
+
+- **D5（リピートユーザー数）**
+
+```excel
+=vstack("リピートユーザー数", iferror(sumproduct(n(query(closed!$A$2:$C, "select count(A) where A is not null and C = '成立' group by A label count(A) ''") > 1)), 0))
+```
+
+- **F5（リピート率）**
+
+```excel
+=let(
+  counts, query(closed!$A$2:$C, "select count(A) where A is not null and C = '成立' group by A label count(A) ''"),
+  rate, iferror(sumproduct(n(counts > 1)) / count(counts), 0),
+  vstack("リピート率", text(rate, "0.00%"))
+)
+```
+
+- **H5（交換時間(中央値)）**
+
+```excel
+=vstack("交換時間(中央値)", iferror(text(median(filter(closed!$D$2:$D - closed!$B$2:$B, closed!$C$2:$C = "成立", isnumber(closed!$B$2:$B), isnumber(closed!$D$2:$D), closed!$D$2:$D >= closed!$B$2:$B)), "hh:mm:ss"), ""))
+```
+
+</details>
+
+### 4. `analytics`（詳細分析）
+
+`closed` シートおよび `settings` シートを参照し、交換ユーザーランキングや提案結果の内訳を自動で集計・表示する閲覧専用シートです。
+
+| セル   | 表タイトル             | 仕様                                                                                             |
+| :----- | :--------------------- | :----------------------------------------------------------------------------------------------- |
+| **B2** | 交換ユーザーランキング | 「成立」件数が 2 件以上のお相手を件数の降順・ユーザーID の昇順で一覧表示します（B〜C列）。       |
+| **E2** | 提案結果の内訳         | `settings` に登録された提案結果ごとに、件数と全体に占める割合（`0.00%`）を表示します（E〜G列）。 |
+
+<details>
+<summary>analytics シートの数式一覧</summary>
+
+- **B2（交換ユーザーランキング）**
+
+```excel
+=let(
+  ranking, ifna(query(
+    query(closed!$A$2:$C, "select A, count(A) where A is not null and C = '成立' group by A label count(A) ''", 0),
+    "select Col1, Col2 where Col2 > 1 order by Col2 desc, Col1 asc",
+    0
+  ), hstack("該当なし", "")),
+  vstack(hstack("交換ユーザーランキング", ""), hstack("ユーザーID", "交換件数"), ranking)
+)
+```
+
+- **E2（提案結果の内訳）**
+
+```excel
+=let(
+  items, filter(settings!$A$2:$A, settings!$A$2:$A <> ""),
+  counts, arrayformula(countifs(closed!$A$2:$A, "<>", closed!$C$2:$C, items)),
+  rates, arrayformula(text(iferror(counts / sum(counts), 0), "0.00%")),
+  vstack(
+    hstack("提案結果の内訳", "", ""),
+    hstack("提案結果", "件数", "割合"),
+    hstack(items, counts, rates)
+  )
+)
+```
+
+</details>
+
+### 5. `usage`（使い方）
+
+操作方法、各シートの役割、提案結果の選び方、および注意事項をまとめたガイド用シートです（内容の原文は `docs/usage.txt` で管理しています）。
+
+### 6. `settings`（設定・マスタ）
 
 `inProgress` シートの C列プルダウンで選べる選択肢を管理するシートです。
 
 | 選択肢           | 意味・用途                                                            |
 | :--------------- | :-------------------------------------------------------------------- |
 | **成立**         | 交換が成立したときに選びます。                                        |
-| **不成立**       | 提案が断られてしまったときに選びます。                                |
+| **見送り**       | 提案が断られてしまったときに選びます。                                |
 | **♡のみ**        | 提案文へお相手から♡がついたものの、その後の返信がない場合に選びます。 |
 | **コメント削除** | 返答がないまま、提案コメントが削除されていた場合に選びます。          |
 | **返答なし**     | 反応が得られず、やり取りを諦めざるを得ない場合に選びます。            |
@@ -105,7 +229,7 @@ cp .clasp.json.example .clasp.json
 | `bun run lint:fix`  | ESLint の自動修正を実行します。                                                 |
 | `bun run prettier`  | Prettier でコードを整形します。                                                 |
 | `bun run build`     | Rolldown で `src/` をバンドルし、`dist/` へ出力します。                         |
-| `bun run push`      | ビルドを実行したあと、`clasp push` で GAS へ反映します。                        |
+| `bun run push`      | ビルドを実行したあと、`clasp push` で GAS プロジェクトへ反映します。            |
 | `bun run gen-tree`  | `scripts/generate-directory-tree.nu` を実行し、ディレクトリツリーを確認します。 |
 
 プッシュ前には、型チェックとリントを通して安全性を確認するのがおすすめです。
