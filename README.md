@@ -30,13 +30,28 @@
 | **E列** | 直近提案日時 | 1行目の配列数式により、`closed` シートから自動取得します。                                                                                       |
 | **F列** | 直近提案結果 | 1行目の配列数式により、`closed` シートから自動取得します。                                                                                       |
 
-> **1行目ヘッダー配列数式（D1〜F1）**
->
-> 行削除によって数式が消えるのを防ぐため、2行目以降を純粋なデータ行とし、数式は 1行目に配置しています。
->
-> - **D1**: `={"過去提案数"; arrayformula(if(isblank($A$2:$A), "", countif(closed!$A$2:$A, $A$2:$A)))}`
-> - **E1**: `={"直近提案日時"; arrayformula(if(isblank($A$2:$A), "", xlookup($A$2:$A, closed!$A$2:$A, closed!$B$2:$B, "", 0, -1)))}`
-> - **F1**: `={"直近提案結果"; arrayformula(if(isblank($A$2:$A), "", xlookup($A$2:$A, closed!$A$2:$A, closed!$C$2:$C, "", 0, -1)))}`
+行削除によって数式が消えるのを防ぐため、2行目以降を純粋なデータ行とし、数式は 1行目（`D1`）に配置して D〜F列を一括出力しています。
+
+<details>
+<summary>inProgress シートの数式</summary>
+
+- **D1（過去提案数・直近提案日時・直近提案結果）**
+
+```excel
+=let(
+  ids, $A$2:$A,
+  closed_ids, closed!$A$2:$A,
+  counts, map(ids, lambda(id, if(id = "", "", countif(closed_ids, id)))),
+  last_dates, map(ids, lambda(id, if(id = "", "", xlookup(id, closed_ids, closed!$B$2:$B, "", 0, -1)))),
+  last_results, map(ids, lambda(id, if(id = "", "", xlookup(id, closed_ids, closed!$C$2:$C, "", 0, -1)))),
+  vstack(
+    hstack("過去提案数", "直近提案日時", "直近提案結果"),
+    hstack(counts, last_dates, last_results)
+  )
+)
+```
+
+</details>
 
 ### 2. `closed`（履歴アーカイブ）
 
